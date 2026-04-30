@@ -10,17 +10,25 @@ def load_model(path):
     interpreter.allocate_tensors()
     return interpreter
 
-kitchen = load_model("models/experts/kitchen/kitchen.tflite")
-display = load_model("models/experts/display/display.tflite")
-climate = load_model("models/experts/climate/climate.tflite")
+kitchen_model = load_model("models/experts/kitchen_pretrained/kitchen_pretrained.tflite")
+display_model = load_model("models/experts/display_pretrained/display_pretrained.tflite")
+climate_model = load_model("models/experts/climate/climate.tflite")
 
-input_details = kitchen.get_input_details()
-output_details = kitchen.get_output_details()
+COCO_CLASSES = {
+    62: "TV",
+    72: "refrigerator",
+    78: "microwave",
+    79: "oven",
+}
+
+KITCHEN_ALLOWED = [72, 78, 79]
+DISPLAY_ALLOWED = [62]
 
 # -----------------------------
 # PREPROCESS
 # -----------------------------
-def preprocess(frame):
+def preprocess(frame, model):
+    input_details = model.get_input_details()
     img = cv2.resize(frame, (320, 320))
     img = np.expand_dims(img, axis=0)
 
@@ -46,6 +54,19 @@ def route(frame_count):
 # INFERENCE
 # -----------------------------
 def infer(model, input_data):
+    signatures = model.get_signature_list()
+    if "serving_default" in signatures:
+        runner = model.get_signature_runner("serving_default")
+        outputs = runner(input_tensor=input_data)
+        return (
+            outputs["detection_boxes"][0],
+            outputs["detection_classes"][0],
+            outputs["detection_scores"][0],
+        )
+
+    input_details = model.get_input_details()
+    output_details = model.get_output_details()
+
     model.set_tensor(input_details[0]['index'], input_data)
     model.invoke()
 
@@ -58,12 +79,15 @@ def infer(model, input_data):
 # -----------------------------
 # DRAW
 # -----------------------------
-def draw(frame, boxes, scores, label, threshold=0.4):
+def draw(frame, boxes, classes, scores, labels=None, allowed=None, default_label=None, threshold=0.4):
     h, w, _ = frame.shape
 
     for i in range(len(scores)):
-        if scores[i] > threshold:
+        class_id = int(classes[i])
+
+        if scores[i] > threshold and (allowed is None or class_id in allowed):
             y1, x1, y2, x2 = boxes[i]
+            label = labels.get(class_id, default_label) if labels else default_label
 
             x1, x2 = int(x1*w), int(x2*w)
             y1, y2 = int(y1*h), int(y2*h)
@@ -87,18 +111,20 @@ while True:
     if not ret:
         break
 
-    input_data = preprocess(frame)
-
     expert = route(frame_count)
 
     if expert == "kitchen":
-        boxes, classes, scores = infer(kitchen, input_data)
+        input_data = preprocess(frame, kitchen_model)
+        boxes, classes, scores = infer(kitchen_model, input_data)
+        frame = draw(frame, boxes, classes, scores, COCO_CLASSES, KITCHEN_ALLOWED, "kitchen")
     elif expert == "display":
-        boxes, classes, scores = infer(display, input_data)
+        input_data = preprocess(frame, display_model)
+        boxes, classes, scores = infer(display_model, input_data)
+        frame = draw(frame, boxes, classes, scores, COCO_CLASSES, DISPLAY_ALLOWED, "display")
     else:
-        boxes, classes, scores = infer(climate, input_data)
-
-    frame = draw(frame, boxes, scores, expert)
+        input_data = preprocess(frame, climate_model)
+        boxes, classes, scores = infer(climate_model, input_data)
+        frame = draw(frame, boxes, classes, scores, default_label=expert)
 
     cv2.imshow("MoE System", frame)
 

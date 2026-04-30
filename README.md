@@ -23,6 +23,27 @@ Dishwasher, Robot Vacuum, Air Purifier
 - tf_models/: TensorFlow Models repository (Object Detection API)
 - utils/: preprocessing, NMS, and shared helpers
 
+## Clone And Run
+From a fresh Windows clone:
+
+```powershell
+git clone https://github.com/joan-school/tf-lite-moe-v2.git
+cd tf-lite-moe-v2
+py -3.10 -m venv tf_env
+tf_env\Scripts\python.exe -m pip install --upgrade pip
+tf_env\Scripts\python.exe -m pip install -r requirements.txt
+$env:PYTHONPATH="$PWD\tf_models\research;$PWD\tf_models\research\slim"
+tf_env\Scripts\python.exe pipelines\live_moe.py
+```
+
+Runtime models used by `pipelines/live_moe.py`:
+
+- Kitchen expert: `models/experts/kitchen_pretrained/kitchen_pretrained.tflite`
+- Display expert: `models/experts/display_pretrained/display_pretrained.tflite`
+- Climate expert: `models/experts/climate/climate.tflite`
+
+Kitchen and display use pretrained COCO TFLite models with class filtering. Climate uses the personally trained climate TFLite model.
+
 ## Work Log (What Has Been Done)
 - Verified virtual environment in tf_env/ and configured Python 3.10.11
 - Confirmed TensorFlow 2.13.0 and TF Object Detection API dependencies in the venv
