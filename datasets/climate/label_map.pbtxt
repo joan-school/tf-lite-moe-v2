@@ -1,0 +1,5 @@
+item {
+    name: "air_conditioner",
+    id: 1,
+    display_name: "air_conditioner"
+}

@@ -4,7 +4,7 @@ class ExpertEnsemble:
         self.models = {
             0: "models/experts/display/model.tflite",
             1: "models/experts/kitchen/model.tflite",
-            2: "models/experts/climate/model.tflite",
+            2: "models/experts/climate/climate_v2.tflite",
             3: "models/experts/utility/model.tflite",
         }
 

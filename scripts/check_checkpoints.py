@@ -4,6 +4,7 @@ import re
 EXPERTS = ["kitchen", "display", "climate"]
 BASE_PATH = "models/experts"
 
+
 def find_latest_ckpt(files):
     pattern = re.compile(r"ckpt-(\d+)\.index")
     steps = []
@@ -18,44 +19,65 @@ def find_latest_ckpt(files):
 
     return max(steps)
 
+
+def find_active_ckpt(path):
+    checkpoint_path = os.path.join(path, "checkpoint")
+
+    with open(checkpoint_path, "r", encoding="utf-8") as f:
+        for line in f:
+            match = re.match(r'model_checkpoint_path:\s+"([^"]+)"', line.strip())
+            if match:
+                return match.group(1)
+
+    return None
+
+
 def check_expert(expert):
     path = os.path.join(BASE_PATH, expert)
 
-    print(f"\n🔍 Checking: {expert}")
+    print(f"\nChecking: {expert}")
 
     if not os.path.exists(path):
-        print("❌ Folder missing")
+        print("ERROR: Folder missing")
         return
 
     files = os.listdir(path)
 
-    # Check checkpoint file
     if "checkpoint" not in files:
-        print("❌ 'checkpoint' file missing")
+        print("ERROR: 'checkpoint' file missing")
         return
-    else:
-        print("✔ checkpoint file exists")
 
-    # Find latest ckpt
+    print("OK: checkpoint file exists")
+
+    active = find_active_ckpt(path)
+    if active is None:
+        print("ERROR: checkpoint file does not name an active checkpoint")
+        return
+
+    active_index_file = f"{active}.index"
+    active_data_file = f"{active}.data-00000-of-00001"
+
+    if active_index_file in files and active_data_file in files:
+        print(f"OK: Active checkpoint: {active}")
+    else:
+        print(f"ERROR: Active checkpoint files missing for {active}")
+        return
+
     latest = find_latest_ckpt(files)
 
     if latest is None:
-        print("❌ No ckpt-* files found")
+        print("ERROR: No ckpt-* files found")
         return
 
-    index_file = f"ckpt-{latest}.index"
-    data_file = f"ckpt-{latest}.data-00000-of-00001"
+    print(f"Info: Highest checkpoint files present: ckpt-{latest}")
 
-    if index_file in files and data_file in files:
-        print(f"✔ Latest checkpoint: ckpt-{latest}")
-    else:
-        print(f"⚠️ Incomplete checkpoint for ckpt-{latest}")
 
 def main():
     print("=== CHECKING ALL EXPERT CHECKPOINTS ===")
 
     for expert in EXPERTS:
         check_expert(expert)
+
 
 if __name__ == "__main__":
     main()
